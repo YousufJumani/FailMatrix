@@ -3,10 +3,13 @@
 import argparse
 import json
 import platform
-import runpy
-from pathlib import Path
 from statistics import median
 from time import perf_counter
+
+if __package__:
+    from .pr_fixture import run_case
+else:
+    from pr_fixture import run_case
 
 CASES = ((2, "json"), (2, "markdown"), (20, "json"), (20, "markdown"))
 
@@ -17,8 +20,6 @@ def main():
     args = parser.parse_args()
     if args.iterations < 1:
         parser.error("--iterations must be positive")
-    fixture = Path(__file__).resolve().parents[1] / "tests" / "test_end_to_end.py"
-    run_case = runpy.run_path(str(fixture))["run_case"]
 
     print(
         f"Python {platform.python_version()}, "
