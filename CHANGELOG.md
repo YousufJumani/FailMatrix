@@ -9,6 +9,7 @@
 - Improve pytest diagnostics, same-run grouping, workflow-only outcomes, and baseline discovery.
 - Retrieve oversized logs by failed step when available and retain partial evidence on transient errors.
 - Add the `--version` flag alongside the existing version command.
+- Reject conflicting explicit report-format options before reading credentials or collecting GitHub evidence.
 
 ## 0.1.0
 

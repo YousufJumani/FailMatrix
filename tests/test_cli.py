@@ -1,6 +1,7 @@
 import json
 from importlib.metadata import version
 
+import pytest
 from typer.testing import CliRunner
 
 from failmatrix import cli
@@ -42,18 +43,47 @@ def test_ingest_rejects_invalid_url_before_reading_credentials(monkeypatch) -> N
     assert "Expected an HTTPS github.com" in result.stderr
 
 
-def test_ingest_json_is_machine_readable(monkeypatch) -> None:
+@pytest.mark.parametrize(
+    "format_args", [["--json"], ["--format", "json"], ["--json", "--format", "json"]]
+)
+def test_ingest_json_is_machine_readable(monkeypatch, format_args) -> None:
     def collect(self, target):
         return Evidence(target, notes=["No associated workflow runs."])
 
     monkeypatch.setattr(cli.GitHubClient, "collect", collect)
     result = runner.invoke(
         app,
-        ["ingest", "--anonymous", "--json", "https://github.com/org/repo/pull/12"],
+        ["ingest", "--anonymous", *format_args, "https://github.com/org/repo/pull/12"],
     )
     assert result.exit_code == 0
     assert json.loads(result.stdout)["target"]["number"] == 12
     assert json.loads(result.stdout)["notes"] == ["No associated workflow runs."]
+
+
+@pytest.mark.parametrize("report_format", ["markdown", "terminal"])
+def test_ingest_rejects_conflicting_output_options_before_credentials_or_network(
+    monkeypatch, report_format
+) -> None:
+    def unexpected(*args, **kwargs):
+        raise AssertionError(
+            "conflicting options must not read credentials or use HTTP"
+        )
+
+    monkeypatch.setattr(cli, "github_token", unexpected)
+    monkeypatch.setattr(cli.httpx, "Client", unexpected)
+    result = runner.invoke(
+        app,
+        [
+            "ingest",
+            "--json",
+            "--format",
+            report_format,
+            "https://github.com/org/repo/pull/12",
+        ],
+    )
+    assert result.exit_code == 1
+    assert result.stdout == ""
+    assert result.stderr == f"Error: --json conflicts with --format {report_format}.\n"
 
 
 def test_ingest_classifies_downloaded_logs_without_classifying_missing_logs(
